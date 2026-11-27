@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
+import java.util.List;
+
 
 @Service
 @RequiredArgsConstructor
@@ -66,6 +68,19 @@ public class UserService {
                 .token(jwtToken)
                 .build();
     }
+    // --- Admin Methods ---
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
 
+    public String toggleUserStatus(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        user.setEnabled(!user.isEnabled()); // Toggle true/false
+        userRepository.save(user);
+
+        return "User status updated to: " + (user.isEnabled() ? "ACTIVE" : "SUSPENDED");
+    }
 
 }

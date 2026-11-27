@@ -4,6 +4,7 @@ import com.halesotech.NEWGEN.jobhub.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -25,13 +26,30 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        // Auth endpoints (Open)
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/student/**").hasRole("STUDENT") // Only students!
-                        .requestMatchers("/api/employer/**").hasRole("HR")     // Only HR!
+
+                        // Profiles (Role Specific)
+                        .requestMatchers("/api/student/**").hasAuthority("STUDENT")
+                        .requestMatchers("/api/employer/**").hasAuthority("HR")
+
+                        // Jobs (GET is for everyone logged in, POST/PUT is HR/Admin)
+                        .requestMatchers(HttpMethod.GET, "/api/jobs").hasAnyAuthority("STUDENT", "HR", "ADMIN")
+                        .requestMatchers("/api/jobs/**").hasAnyAuthority("HR", "ADMIN")
+
+                        // Applications (Students apply, HR updates status)
+                        // We allow both here, and the Service layer handles the ownership check!
+                        .requestMatchers("/api/applications/**").hasAnyAuthority("STUDENT", "HR")
+
+                        // Saved Jobs (Students only)
+                        .requestMatchers("/api/saved-jobs/**").hasAuthority("STUDENT")
+                        // Add this line right after the .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                        // Any other request needs authentication
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS) // No sessions, only JWT
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
