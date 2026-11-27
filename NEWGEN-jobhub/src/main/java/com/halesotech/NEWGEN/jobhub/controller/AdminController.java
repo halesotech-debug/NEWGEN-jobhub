@@ -24,4 +24,11 @@ public class AdminController {
     public ResponseEntity<String> toggleUserStatus(@PathVariable Long userId) {
         return ResponseEntity.ok(userService.toggleUserStatus(userId));
     }
+
+    private final com.halesotech.NEWGEN.jobhub.service.JobService jobService;
+
+    @PutMapping("/jobs/{jobId}/approve")
+    public ResponseEntity<com.halesotech.NEWGEN.jobhub.entity.Job> approveJob(@PathVariable Long jobId) {
+        return ResponseEntity.ok(jobService.approveJob(jobId));
+    }
 }

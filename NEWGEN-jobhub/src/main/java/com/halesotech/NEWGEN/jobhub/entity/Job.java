@@ -56,4 +56,7 @@ public class Job {
     @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
     @com.fasterxml.jackson.annotation.JsonIgnore
     private java.util.List<SavedJob> savedJobs;
+    @Builder.Default
+    private boolean isApproved = false; // Admin must approve before students see it
+
 }

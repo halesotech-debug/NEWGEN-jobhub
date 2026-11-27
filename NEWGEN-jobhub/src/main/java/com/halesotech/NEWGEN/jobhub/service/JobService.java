@@ -48,7 +48,17 @@ public class JobService {
     }
 
     // --- Student Methods ---
-    public List<Job> getAllActiveJobs() {
-        return jobRepository.findByIsActiveTrue();
+    public org.springframework.data.domain.Page<Job> getAllActiveJobs(String keyword, String location, int page, int size) {
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
+        return jobRepository.searchActiveJobs(keyword, location, pageable);
     }
+
+
+    public Job approveJob(Long jobId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new RuntimeException("Job not found"));
+        job.setApproved(true);
+        return jobRepository.save(job);
+    }
+
 }
