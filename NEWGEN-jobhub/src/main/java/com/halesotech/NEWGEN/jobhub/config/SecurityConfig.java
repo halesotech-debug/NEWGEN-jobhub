@@ -24,28 +24,34 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                .cors(cors -> cors.configurationSource(request -> {
+                    var corsConfiguration = new org.springframework.web.cors.CorsConfiguration();
+                    corsConfiguration.setAllowedOrigins(java.util.List.of("http://localhost:5173"));
+                    corsConfiguration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                    corsConfiguration.setAllowedHeaders(java.util.List.of("*"));
+                    corsConfiguration.setAllowCredentials(true);
+                    var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+                    source.registerCorsConfiguration("/**", corsConfiguration);
+                    return source.getCorsConfiguration(request);
+                }))
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        // Auth endpoints (Open)
+                        // CRITICAL: Allow browser preflight checks
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // Auth endpoints
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // Profiles (Role Specific)
+                        // Role-based endpoints
+                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
                         .requestMatchers("/api/student/**").hasAuthority("STUDENT")
                         .requestMatchers("/api/employer/**").hasAuthority("HR")
-
-                        // Jobs (GET is for everyone logged in, POST/PUT is HR/Admin)
                         .requestMatchers(HttpMethod.GET, "/api/jobs").hasAnyAuthority("STUDENT", "HR", "ADMIN")
                         .requestMatchers("/api/jobs/**").hasAnyAuthority("HR", "ADMIN")
-
-                        // Applications (Students apply, HR updates status)
-                        // We allow both here, and the Service layer handles the ownership check!
                         .requestMatchers("/api/applications/**").hasAnyAuthority("STUDENT", "HR")
-
-                        // Saved Jobs (Students only)
                         .requestMatchers("/api/saved-jobs/**").hasAuthority("STUDENT")
-                        // Add this line right after the .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
-                        // Any other request needs authentication
+                        .requestMatchers("/api/files/**").authenticated()
+
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
