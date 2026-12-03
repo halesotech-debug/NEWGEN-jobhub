@@ -33,8 +33,15 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
+    // THIS is the method that was missing the role
     public String generateToken(UserDetails userDetails) {
-        return generateToken(new HashMap<>(), userDetails);
+        Map<String, Object> claims = new HashMap<>();
+
+        // Extract the role and add it to the token payload
+        String role = userDetails.getAuthorities().iterator().next().getAuthority();
+        claims.put("role", role);
+
+        return generateToken(claims, userDetails);
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {

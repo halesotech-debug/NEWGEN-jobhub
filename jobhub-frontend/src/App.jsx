@@ -6,6 +6,9 @@ import BrowseJobs from './pages/BrowseJobs';
 import JobDetails from './pages/JobDetails';
 import MyApplications from './pages/MyApplications';
 import Layout from './components/Layout';
+import PostJob from './pages/PostJob';
+import HRApplicants from './pages/HRApplicants';
+
 
 function App() {
   return (
@@ -22,6 +25,10 @@ function App() {
           <Route path="/jobs" element={<BrowseJobs />} />
           <Route path="/jobs/:id" element={<JobDetails />} />
           <Route path="/applications" element={<MyApplications />} />
+
+        <Route path="/post-job" element={<PostJob />} />
+        <Route path="/manage-applicants" element={<HRApplicants />} />
+
         </Route>
       </Routes>
     </Router>

@@ -9,7 +9,6 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use((config) => {
     const token = localStorage.getItem('token');
-    // Do NOT send the token to the login or register endpoints
     if (token && !config.url.includes('/auth/')) {
         config.headers.Authorization = `Bearer ${token}`;
     }
@@ -19,10 +18,10 @@ axiosClient.interceptors.request.use((config) => {
 axiosClient.interceptors.response.use(
     (response) => response,
     (error) => {
-        // If the token is expired or invalid, clear it and redirect to login
-        if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+        // ONLY logout if the token is unauthorized (401)
+        // Do NOT logout on 403 (Forbidden), because that just means "You don't have this profile yet"
+        if (error.response && error.response.status === 401) {
             localStorage.removeItem('token');
-            // Only redirect if we are not already on the login page
             if (!window.location.pathname.includes('/login')) {
                 window.location.href = '/login';
             }
