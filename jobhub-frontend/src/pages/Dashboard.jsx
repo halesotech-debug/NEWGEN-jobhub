@@ -51,6 +51,12 @@ export default function Dashboard() {
                                 </Link>
                             </>
                         )}
+
+                                            {role === 'ADMIN' && (
+                                                <Link to="/admin" className="block text-center bg-purple-50 text-purple-700 font-semibold py-3 rounded hover:bg-purple-100 transition">
+                                                    Admin Control Center
+                                                </Link>
+                                            )}
                     </div>
                 </div>
             </div>

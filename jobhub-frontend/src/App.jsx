@@ -8,6 +8,7 @@ import MyApplications from './pages/MyApplications';
 import Layout from './components/Layout';
 import PostJob from './pages/PostJob';
 import HRApplicants from './pages/HRApplicants';
+import AdminDashboard from './pages/AdminDashboard';
 
 
 function App() {
@@ -28,6 +29,8 @@ function App() {
 
         <Route path="/post-job" element={<PostJob />} />
         <Route path="/manage-applicants" element={<HRApplicants />} />
+
+<Route path="/admin" element={<AdminDashboard />} />
 
         </Route>
       </Routes>
