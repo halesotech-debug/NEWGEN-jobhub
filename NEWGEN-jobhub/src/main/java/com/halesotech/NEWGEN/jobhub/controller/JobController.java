@@ -1,5 +1,6 @@
 package com.halesotech.NEWGEN.jobhub.controller;
 
+import com.halesotech.NEWGEN.jobhub.dto.JobDTO;
 import com.halesotech.NEWGEN.jobhub.dto.JobRequest;
 import com.halesotech.NEWGEN.jobhub.entity.Job;
 import com.halesotech.NEWGEN.jobhub.service.JobService;
@@ -31,7 +32,7 @@ public class JobController {
 
     // Student (and anyone): View all active jobs with Search and Pagination
     @GetMapping
-    public ResponseEntity<Page<Job>> getAllJobs(
+    public ResponseEntity<Page<JobDTO>> getAllJobs(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String location,
             @RequestParam(defaultValue = "0") int page,

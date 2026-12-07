@@ -1,15 +1,20 @@
 package com.halesotech.NEWGEN.jobhub.service;
 
+import com.halesotech.NEWGEN.jobhub.dto.JobDTO;
 import com.halesotech.NEWGEN.jobhub.dto.JobRequest;
 import com.halesotech.NEWGEN.jobhub.entity.Job;
 import com.halesotech.NEWGEN.jobhub.entity.User;
 import com.halesotech.NEWGEN.jobhub.repository.JobRepository;
 import com.halesotech.NEWGEN.jobhub.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -24,10 +29,8 @@ public class JobService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    // --- HR Methods ---
     public Job createJob(JobRequest request) {
         User hrUser = getCurrentUser();
-
         Job job = Job.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
@@ -38,7 +41,6 @@ public class JobService {
                 .employer(hrUser)
                 .isActive(true)
                 .build();
-
         return jobRepository.save(job);
     }
 
@@ -47,18 +49,39 @@ public class JobService {
         return jobRepository.findByEmployer(hrUser);
     }
 
-    // --- Student Methods ---
-    public org.springframework.data.domain.Page<Job> getAllActiveJobs(String keyword, String location, int page, int size) {
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size);
-        return jobRepository.searchActiveJobs(keyword, location, pageable);
+    public Page<JobDTO> getAllActiveJobs(String keyword, String location, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Job> jobs = jobRepository.searchActiveJobs(keyword, location, pageable);
+        return jobs.map(this::mapToDTO);
     }
 
-
-    public Job approveJob(Long jobId) {
+    public JobDTO approveJob(Long jobId) { // <--- Changed from Job to JobDTO
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new RuntimeException("Job not found"));
         job.setApproved(true);
-        return jobRepository.save(job);
+        Job savedJob = jobRepository.save(job);
+        return mapToDTO(savedJob); // <--- Use the mapper we already created
     }
 
+    public List<JobDTO> getAllJobsForAdmin() {
+        return jobRepository.findAll().stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+
+    private JobDTO mapToDTO(Job job) {
+        return JobDTO.builder()
+                .id(job.getId())
+                .title(job.getTitle())
+                .description(job.getDescription())
+                .location(job.getLocation())
+                .jobType(job.getJobType())
+                .salary(job.getSalary())
+                .experienceRequired(job.getExperienceRequired())
+                .isActive(job.isActive())
+                .isApproved(job.isApproved())
+                .createdAt(job.getCreatedAt())
+                .employerEmail(job.getEmployer() != null ? job.getEmployer().getEmail() : "Unknown")
+                .build();
+    }
 }

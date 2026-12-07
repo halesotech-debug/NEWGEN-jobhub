@@ -37,10 +37,11 @@ public class Job {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employer_id", nullable = false)
-    private User employer; // The HR user who posted this
+    private User employer; // The HR user who posted this;
 
+    @Builder.Default
     @Column(nullable = false)
-    private boolean isActive = true; // Admin can set to false to suspend
+    private boolean isActive = true;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

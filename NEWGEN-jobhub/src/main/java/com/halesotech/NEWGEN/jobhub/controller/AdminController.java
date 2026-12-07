@@ -1,9 +1,12 @@
 package com.halesotech.NEWGEN.jobhub.controller;
 
+import com.halesotech.NEWGEN.jobhub.dto.JobDTO;
 import com.halesotech.NEWGEN.jobhub.entity.User;
+import com.halesotech.NEWGEN.jobhub.service.JobService;
 import com.halesotech.NEWGEN.jobhub.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,24 +14,29 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('ADMIN')")
 public class AdminController {
 
     private final UserService userService;
+    private final JobService jobService;
 
     @GetMapping("/users")
     public ResponseEntity<List<User>> getAllUsers() {
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
-    @PutMapping("/users/{userId}/toggle-status")
-    public ResponseEntity<String> toggleUserStatus(@PathVariable Long userId) {
+    @PutMapping("/users/toggle-status")
+    public ResponseEntity<String> toggleUserStatus(@RequestParam Long userId) {
         return ResponseEntity.ok(userService.toggleUserStatus(userId));
     }
 
-    private final com.halesotech.NEWGEN.jobhub.service.JobService jobService;
+    @GetMapping("/all-jobs")
+    public ResponseEntity<List<JobDTO>> getAllJobsForAdmin() {
+        return ResponseEntity.ok(jobService.getAllJobsForAdmin());
+    }
 
-    @PutMapping("/jobs/{jobId}/approve")
-    public ResponseEntity<com.halesotech.NEWGEN.jobhub.entity.Job> approveJob(@PathVariable Long jobId) {
+    @PutMapping("/approve-job/{jobId}")
+    public ResponseEntity<JobDTO> approveJob(@PathVariable Long jobId) { // <-- FIXED TO JobDTO
         return ResponseEntity.ok(jobService.approveJob(jobId));
     }
 }

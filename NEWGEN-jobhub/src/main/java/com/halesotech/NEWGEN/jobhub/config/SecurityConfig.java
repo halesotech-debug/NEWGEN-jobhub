@@ -12,9 +12,18 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+
+
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity // <--- ADD THIS
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -24,33 +33,51 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .cors(cors -> cors.configurationSource(request -> {
-                    var corsConfiguration = new org.springframework.web.cors.CorsConfiguration();
-                    corsConfiguration.setAllowedOrigins(java.util.List.of("http://localhost:5173"));
-                    corsConfiguration.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-                    corsConfiguration.setAllowedHeaders(java.util.List.of("*"));
-                    corsConfiguration.setAllowCredentials(true);
-                    var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
-                    source.registerCorsConfiguration("/**", corsConfiguration);
-                    return source.getCorsConfiguration(request);
-                }))
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
+//                .authorizeHttpRequests(auth -> auth
+//                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+//                        .requestMatchers("/api/auth/**").permitAll()
+//                        .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
+//
+//                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+//                        .requestMatchers("/api/student/**").hasAuthority("STUDENT")
+//                        .requestMatchers("/api/employer/**").hasAuthority("HR")
+//                        .requestMatchers("/api/jobs/**").hasAnyAuthority("HR", "ADMIN")
+//                        .requestMatchers("/api/applications/**").hasAnyAuthority("STUDENT", "HR")
+//                        .requestMatchers("/api/saved-jobs/**").hasAuthority("STUDENT")
+//                        .requestMatchers("/api/files/**").authenticated()
+//                        .requestMatchers("/api/learning/**").authenticated()
+//                        .requestMatchers("/api/candidates/**").hasAuthority("HR")
+//
+//                        .anyRequest().authenticated()
+//                )
                 .authorizeHttpRequests(auth -> auth
-                        // CRITICAL: Allow browser preflight checks
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-
-                        // Auth endpoints
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
 
-                        // Role-based endpoints
+                        // Admin
                         .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+
+                        // Student
                         .requestMatchers("/api/student/**").hasAuthority("STUDENT")
+
+                        // HR
                         .requestMatchers("/api/employer/**").hasAuthority("HR")
-                        .requestMatchers(HttpMethod.GET, "/api/jobs").hasAnyAuthority("STUDENT", "HR", "ADMIN")
+
+                        // Jobs (Create/Edit)
                         .requestMatchers("/api/jobs/**").hasAnyAuthority("HR", "ADMIN")
+
+                        // Applications (CRITICAL FIX: Allow both GET and POST for Students/HR)
                         .requestMatchers("/api/applications/**").hasAnyAuthority("STUDENT", "HR")
+
+                        // Saved Jobs
                         .requestMatchers("/api/saved-jobs/**").hasAuthority("STUDENT")
+
                         .requestMatchers("/api/files/**").authenticated()
+                        .requestMatchers("/api/learning/**").authenticated()
+                        .requestMatchers("/api/candidates/**").hasAuthority("HR")
 
                         .anyRequest().authenticated()
                 )
@@ -61,5 +88,18 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 }
