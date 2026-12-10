@@ -4,6 +4,7 @@ import com.halesotech.NEWGEN.jobhub.dto.JobDTO;
 import com.halesotech.NEWGEN.jobhub.dto.JobRequest;
 import com.halesotech.NEWGEN.jobhub.entity.Job;
 import com.halesotech.NEWGEN.jobhub.entity.User;
+import com.halesotech.NEWGEN.jobhub.entity.VideoLesson;
 import com.halesotech.NEWGEN.jobhub.repository.JobRepository;
 import com.halesotech.NEWGEN.jobhub.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -83,5 +84,11 @@ public class JobService {
                 .createdAt(job.getCreatedAt())
                 .employerEmail(job.getEmployer() != null ? job.getEmployer().getEmail() : "Unknown")
                 .build();
+    }
+
+    private final com.halesotech.NEWGEN.jobhub.repository.VideoLessonRepository videoLessonRepository;
+
+    public List<com.halesotech.NEWGEN.jobhub.entity.VideoLesson> getAllVideosForAdmin() {
+        return videoLessonRepository.findAll();
     }
 }

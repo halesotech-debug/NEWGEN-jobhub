@@ -16,6 +16,9 @@ export default function Navbar() {
                     <Link to="/dashboard" className="hover:text-blue-200">Dashboard</Link>
                     <Link to="/jobs" className="hover:text-blue-200">Browse Jobs</Link>
                     <Link to="/applications" className="hover:text-blue-200">My Applications</Link>
+                    <Link to="/profile" className="hover:text-blue-200">My Profile</Link>
+                  <Link to="/company-profile" className="hover:text-blue-200">Company Profile</Link>
+                  <Link to="/learning" className="hover:text-blue-200">Learning Hub</Link>
                     <button onClick={handleLogout} className="bg-red-500 px-3 py-1 rounded hover:bg-red-600">
                         Logout
                     </button>

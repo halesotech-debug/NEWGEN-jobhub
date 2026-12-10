@@ -9,6 +9,11 @@ import Layout from './components/Layout';
 import PostJob from './pages/PostJob';
 import HRApplicants from './pages/HRApplicants';
 import AdminDashboard from './pages/AdminDashboard';
+import StudentProfile from './pages/StudentProfile';
+import HRProfile from './pages/HRProfile';
+import LearningHub from './pages/LearningHub';
+import CourseVideos from './pages/CourseVideos';
+import VideoPlayer from './pages/VideoPlayer';
 
 
 function App() {
@@ -31,6 +36,15 @@ function App() {
         <Route path="/manage-applicants" element={<HRApplicants />} />
 
 <Route path="/admin" element={<AdminDashboard />} />
+
+<Route path="/profile" element={<StudentProfile />} />
+
+<Route path="/company-profile" element={<HRProfile />} />
+
+
+<Route path="/learning" element={<LearningHub />} />
+<Route path="/learning/category/:categoryId" element={<CourseVideos />} />
+<Route path="/learning/video/:videoId" element={<VideoPlayer />} />
 
         </Route>
       </Routes>

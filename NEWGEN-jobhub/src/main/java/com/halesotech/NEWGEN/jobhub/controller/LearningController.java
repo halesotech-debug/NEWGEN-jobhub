@@ -40,4 +40,15 @@ public class LearningController {
         video.setCategory(category);
         return ResponseEntity.ok(videoRepository.save(video));
     }
+
+    @GetMapping("/roadmap/{jobId}")
+    public ResponseEntity<List<com.halesotech.NEWGEN.jobhub.dto.ProgressDTO>> getRoadmap(@PathVariable Long jobId) {
+        return ResponseEntity.ok(learningService.getRoadmapForJob(jobId));
+    }
+
+    @PutMapping("/roadmap/{jobId}/complete/{sequenceNumber}")
+    public ResponseEntity<String> completeStep(@PathVariable Long jobId, @PathVariable Integer sequenceNumber) {
+        learningService.completeStep(jobId, sequenceNumber);
+        return ResponseEntity.ok("Step completed and next step unlocked.");
+    }
 }

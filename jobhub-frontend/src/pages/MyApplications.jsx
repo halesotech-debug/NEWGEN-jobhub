@@ -26,8 +26,8 @@ export default function MyApplications() {
                     {applications.map((app) => (
                         <div key={app.id} className="bg-white p-6 rounded shadow flex justify-between items-center border-l-4 border-blue-500">
                             <div>
-                                <h2 className="text-xl font-bold">{app.job.title}</h2>
-                                <p className="text-sm text-gray-600">{app.job.location}</p>
+                                <h2 className="text-xl font-bold">{app.jobTitle}</h2>
+                                <p className="text-sm text-gray-600">{app.jobLocation}</p>
                                 <p className="text-xs text-gray-400 mt-2">Applied on: {new Date(app.appliedAt).toLocaleDateString()}</p>
                             </div>
                             <span className={`px-3 py-1 rounded-full text-sm font-bold ${

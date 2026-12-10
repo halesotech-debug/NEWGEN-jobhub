@@ -39,4 +39,9 @@ public class AdminController {
     public ResponseEntity<JobDTO> approveJob(@PathVariable Long jobId) { // <-- FIXED TO JobDTO
         return ResponseEntity.ok(jobService.approveJob(jobId));
     }
+
+    @GetMapping("/learning-videos")
+    public ResponseEntity<List<com.halesotech.NEWGEN.jobhub.entity.VideoLesson>> getAllVideos() {
+        return ResponseEntity.ok(jobService.getAllVideosForAdmin());
+    }
 }

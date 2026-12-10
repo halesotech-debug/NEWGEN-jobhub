@@ -22,10 +22,9 @@ export default function AdminDashboard() {
 
     const fetchJobs = async () => {
         try {
-            // We need to fetch all jobs (including unapproved) for admin
-            // For now, let's use the public endpoint and filter
-            const res = await axiosClient.get('/jobs?size=100');
-            setJobs(res.data.content || []);
+            // Fetching from the new Admin endpoint
+            const res = await axiosClient.get('/admin/all-jobs');
+            setJobs(res.data || []);
         } catch (error) {
             console.error("Error fetching jobs", error);
         }
@@ -33,22 +32,24 @@ export default function AdminDashboard() {
 
     const toggleUserStatus = async (userId) => {
         try {
-            await axiosClient.put(`/admin/users/${userId}/toggle-status`);
-            fetchUsers(); // Refresh the list
+            // Using query parameter
+            await axiosClient.put(`/admin/users/toggle-status?userId=${userId}`);
+            fetchUsers();
         } catch (error) {
             console.error("Error toggling status", error);
         }
     };
 
-    const approveJob = async (jobId) => {
-        try {
-            await axiosClient.put(`/admin/jobs/${jobId}/approve`);
-            setMessage('Job approved successfully!');
-            fetchJobs();
-            setTimeout(() => setMessage(''), 3000);
-        } catch (error) {
-            console.error("Error approving job", error);
-        }
+        const approveJob = async (jobId) => {
+            try {
+                // Using path variable instead of query param
+                await axiosClient.put(`/admin/approve-job/${jobId}`);
+                setMessage('Job approved successfully!');
+                fetchJobs();
+                setTimeout(() => setMessage(''), 3000);
+            } catch (error) {
+                console.error("Error approving job", error);
+            }
     };
 
     return (

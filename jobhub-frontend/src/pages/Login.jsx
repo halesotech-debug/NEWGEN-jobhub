@@ -8,18 +8,20 @@ export default function Login() {
     const [error, setError] = useState('');
     const navigate = useNavigate();
 
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        try {
-            const response = await axiosClient.post('/auth/login', { email, password });
-            localStorage.setItem('token', response.data.token);
-            navigate('/dashboard'); // We will create this page next
-           } catch (err) {
-                      console.error(err);
-                      setError(err.response?.data?.message || 'Invalid email or password or connection failed');
+       const handleLogin = async (e) => {
+           e.preventDefault();
+           try {
+               // Make sure to clear any old broken tokens before logging in
+               localStorage.removeItem('token');
 
-        }
-    };
+               const response = await axiosClient.post('/auth/login', { email, password });
+               localStorage.setItem('token', response.data.token);
+               navigate('/dashboard');
+           } catch (err) {
+               console.error("Login Error Details:", err.response);
+               setError(err.response?.data?.message || 'Invalid email or password or connection failed');
+           }
+       };
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-100">

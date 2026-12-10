@@ -1,22 +1,22 @@
 package com.halesotech.NEWGEN.jobhub.service;
 
-import com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO;
 import com.halesotech.NEWGEN.jobhub.dto.ApplyJobRequest;
+import com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO;
 import com.halesotech.NEWGEN.jobhub.dto.ApplicationResponse;
 import com.halesotech.NEWGEN.jobhub.dto.VideoLessonDTO;
-import com.halesotech.NEWGEN.jobhub.entity.Job;
-import com.halesotech.NEWGEN.jobhub.entity.JobApplication;
-import com.halesotech.NEWGEN.jobhub.entity.User;
-import com.halesotech.NEWGEN.jobhub.entity.VideoLesson;
+import com.halesotech.NEWGEN.jobhub.entity.*;
 import com.halesotech.NEWGEN.jobhub.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-
-
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -27,9 +27,8 @@ public class ApplicationService {
     private final UserRepository userRepository;
     private final LearningCategoryRepository categoryRepository;
     private final VideoLessonRepository videoRepository;
-    // Add this to the top of the class:
-    private final EmailService emailService;
-
+    private final YouTubeService youtubeService;
+    private final StudentVideoProgressRepository progressRepository;
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -37,8 +36,7 @@ public class ApplicationService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    // --- Student Methods ---
-
+    @Transactional
     public ApplicationResponse applyForJob(Long jobId, ApplyJobRequest request) {
         User student = getCurrentUser();
         Job job = jobRepository.findById(jobId)
@@ -57,19 +55,74 @@ public class ApplicationService {
 
         JobApplication savedApp = applicationRepository.save(application);
 
-        // Find matching learning videos
-        String jobTitle = job.getTitle().toLowerCase();
-        List<VideoLesson> recommendedVideos = Collections.emptyList();
+        // --- 1. EXTRACT SKILLS ---
+        String jobText = job.getTitle() + ", " + job.getDescription();
+        String[] skills = jobText.split(",");
 
-        var categories = categoryRepository.findAll();
-        for (var category : categories) {
-            if (jobTitle.contains(category.getName().toLowerCase())) {
-                recommendedVideos = videoRepository.findByCategoryOrderBySequenceNumberAsc(category);
-                break;
+        List<VideoLessonDTO> roadmap = new ArrayList<>();
+        int sequence = 1;
+        Set<String> uniqueSkills = new HashSet<>();
+
+        for (String skill : skills) {
+            String cleanSkill = skill.trim();
+            if (cleanSkill.length() > 2 && cleanSkill.length() < 30) {
+                uniqueSkills.add(cleanSkill);
             }
         }
 
-        // Map to DTOs
+        // --- 2. FIND OR CREATE CATEGORY ---
+        final String categoryName = job.getTitle();
+        LearningCategory category = categoryRepository.findAll().stream()
+                .filter(c -> c.getName().equalsIgnoreCase(categoryName))
+                .findFirst()
+                .orElseGet(() -> categoryRepository.save(LearningCategory.builder()
+                        .name(categoryName)
+                        .description("Auto-generated roadmap for " + categoryName)
+                        .build()));
+
+        // --- 3. FETCH VIDEOS, SAVE VIDEO, & SAVE PROGRESS ---
+        for (String skill : uniqueSkills) {
+            if (sequence > 5) break;
+
+            List<Map<String, String>> ytResults = youtubeService.searchVideosForSkill(skill);
+            if (!ytResults.isEmpty()) {
+                Map<String, String> topVideo = ytResults.get(0);
+
+                // Save VideoLesson to Database
+                VideoLesson savedVideo = videoRepository.save(VideoLesson.builder()
+                        .title(topVideo.get("title"))
+                        .description(topVideo.get("description"))
+                        .videoUrl("https://www.youtube.com/embed/" + topVideo.get("videoId"))
+                        .sequenceNumber(sequence)
+                        .price(sequence == 1 ? 0.0 : 10.0)
+                        .category(category)
+                        .build());
+
+                // Build DTO for immediate UI response
+                roadmap.add(VideoLessonDTO.builder()
+                        .id(savedVideo.getId())
+                        .title(savedVideo.getTitle())
+                        .description(savedVideo.getDescription())
+                        .videoUrl(savedVideo.getVideoUrl())
+                        .sequenceNumber(savedVideo.getSequenceNumber())
+                        .price(savedVideo.getPrice())
+                        .build());
+
+                // Save StudentProgress to Database (LINKED TO VIDEO)
+                StudentVideoProgress progress = StudentVideoProgress.builder()
+                        .student(student)
+                        .job(job)
+                        .video(savedVideo) // <--- Link the video here
+                        .sequenceNumber(sequence)
+                        .isUnlocked(sequence == 1)
+                        .isCompleted(false)
+                        .build();
+                progressRepository.save(progress);
+
+                sequence++;
+            }
+        }
+
         ApplicationDTO appDto = ApplicationDTO.builder()
                 .id(savedApp.getId())
                 .jobTitle(job.getTitle())
@@ -81,43 +134,30 @@ public class ApplicationService {
                 .resumeUrl(savedApp.getResumeUrl())
                 .build();
 
-        List<VideoLessonDTO> videoDtos = recommendedVideos.stream()
-                .map(v -> VideoLessonDTO.builder()
-                        .id(v.getId())
-                        .title(v.getTitle())
-                        .description(v.getDescription())
-                        .videoUrl(v.getVideoUrl())
-                        .sequenceNumber(v.getSequenceNumber())
-                        .price(v.getPrice())
-                        .build())
-                .toList();
-
         return ApplicationResponse.builder()
                 .application(appDto)
-                .recommendedVideos(videoDtos)
-                .message("Successfully applied! Here is your recommended roadmap to prepare for this role.")
+                .recommendedVideos(roadmap)
+                .message("Successfully applied! Here is your personalized YouTube roadmap.")
                 .build();
     }
-    // THIS WAS MISSING! We added it back here:
-    public List<com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO> getMyApplications() {
+
+    public List<ApplicationDTO> getMyApplications() {
         User student = getCurrentUser();
         return applicationRepository.findByStudent(student).stream()
-                .map(app -> com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO.builder()
+                .map(app -> ApplicationDTO.builder()
                         .id(app.getId())
                         .jobTitle(app.getJob().getTitle())
                         .jobLocation(app.getJob().getLocation())
-                        .companyName("Company") // We can extract the real company name later if needed
+                        .companyName("Company")
                         .status(app.getStatus().name())
                         .appliedAt(app.getAppliedAt())
                         .coverLetter(app.getCoverLetter())
                         .resumeUrl(app.getResumeUrl())
                         .build())
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
     }
 
-    // --- HR Methods ---
-
-    public List<com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO> getApplicantsForJob(Long jobId) {
+    public List<ApplicationDTO> getApplicantsForJob(Long jobId) {
         User hrUser = getCurrentUser();
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new RuntimeException("Job not found"));
@@ -127,22 +167,19 @@ public class ApplicationService {
         }
 
         return applicationRepository.findByJob(job).stream()
-                .map(app -> com.halesotech.NEWGEN.jobhub.dto.ApplicationDTO.builder()
+                .map(app -> ApplicationDTO.builder()
                         .id(app.getId())
                         .jobTitle(app.getJob().getTitle())
                         .jobLocation(app.getJob().getLocation())
-                        .companyName(app.getStudent().getFullName()) // For HR view, we want student name
+                        .companyName(app.getStudent().getFullName())
                         .status(app.getStatus().name())
                         .appliedAt(app.getAppliedAt())
                         .coverLetter(app.getCoverLetter())
                         .resumeUrl(app.getResumeUrl())
                         .build())
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
     }
-    // Add this to the top of the class:
 
-
-    // Update this method:
     public JobApplication updateApplicationStatus(Long applicationId, String status) {
         User hrUser = getCurrentUser();
         JobApplication application = applicationRepository.findById(applicationId)
@@ -158,16 +195,6 @@ public class ApplicationService {
             throw new RuntimeException("Invalid status. Must be APPLIED, SHORTLISTED, or REJECTED.");
         }
 
-        JobApplication updatedApp = applicationRepository.save(application);
-
-        // Send the email to the student!
-        emailService.sendStatusUpdateEmail(
-                application.getStudent().getEmail(),
-                application.getStudent().getFullName(),
-                application.getJob().getTitle(),
-                status.toUpperCase()
-        );
-
-        return updatedApp;
+        return applicationRepository.save(application);
     }
 }
