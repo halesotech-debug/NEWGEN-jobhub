@@ -51,8 +51,10 @@ public class LearningService {
         List<ProgressDTO> roadmap = new ArrayList<>();
 
         for (StudentVideoProgress progress : progressList) {
-            // Read the video details directly from the linked entity
             VideoLesson video = progress.getVideo();
+
+            // CRITICAL FIX: Always unlock Step 1
+            boolean isUnlocked = progress.isUnlocked() || progress.getSequenceNumber() == 1;
 
             roadmap.add(ProgressDTO.builder()
                     .id(progress.getId())
@@ -61,8 +63,8 @@ public class LearningService {
                     .description(video != null ? video.getDescription() : "Auto-generated video.")
                     .videoUrl(video != null ? video.getVideoUrl() : "https://www.youtube.com/embed/dQw4w9WgXcQ")
                     .price(video != null ? video.getPrice() : (progress.getSequenceNumber() == 1 ? 0.0 : 10.0))
-                    .isUnlocked(progress.isUnlocked())
-                    .isCompleted(progress.isCompleted())
+                    .unlocked(progress.isUnlocked() || progress.getSequenceNumber() == 1)
+                    .completed(progress.isCompleted())
                     .build());
         }
 

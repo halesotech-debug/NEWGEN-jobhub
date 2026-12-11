@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -80,47 +81,55 @@ public class ApplicationService {
                         .description("Auto-generated roadmap for " + categoryName)
                         .build()));
 
-        // --- 3. FETCH VIDEOS, SAVE VIDEO, & SAVE PROGRESS ---
+        // --- 3. FETCH VIDEOS WITH FALLBACK ---
         for (String skill : uniqueSkills) {
             if (sequence > 5) break;
 
             List<Map<String, String>> ytResults = youtubeService.searchVideosForSkill(skill);
-            if (!ytResults.isEmpty()) {
-                Map<String, String> topVideo = ytResults.get(0);
 
-                // Save VideoLesson to Database
-                VideoLesson savedVideo = videoRepository.save(VideoLesson.builder()
-                        .title(topVideo.get("title"))
-                        .description(topVideo.get("description"))
-                        .videoUrl("https://www.youtube.com/embed/" + topVideo.get("videoId"))
-                        .sequenceNumber(sequence)
-                        .price(sequence == 1 ? 0.0 : 10.0)
-                        .category(category)
-                        .build());
-
-                // Build DTO for immediate UI response
-                roadmap.add(VideoLessonDTO.builder()
-                        .id(savedVideo.getId())
-                        .title(savedVideo.getTitle())
-                        .description(savedVideo.getDescription())
-                        .videoUrl(savedVideo.getVideoUrl())
-                        .sequenceNumber(savedVideo.getSequenceNumber())
-                        .price(savedVideo.getPrice())
-                        .build());
-
-                // Save StudentProgress to Database (LINKED TO VIDEO)
-                StudentVideoProgress progress = StudentVideoProgress.builder()
-                        .student(student)
-                        .job(job)
-                        .video(savedVideo) // <--- Link the video here
-                        .sequenceNumber(sequence)
-                        .isUnlocked(sequence == 1)
-                        .isCompleted(false)
-                        .build();
-                progressRepository.save(progress);
-
-                sequence++;
+            // SAFE FALLBACK: If YouTube API fails (Quota/Network), use mock data
+            if (ytResults.isEmpty()) {
+                Map<String, String> mock = new HashMap<>();
+                mock.put("videoId", "dQw4w9WgXcQ"); // Safe fallback video
+                mock.put("title", "Learn " + skill + " (Placeholder)");
+                mock.put("description", "This is a placeholder video. The YouTube API quota was exceeded.");
+                ytResults.add(mock);
             }
+
+            Map<String, String> topVideo = ytResults.get(0);
+
+            // Save VideoLesson to Database
+            VideoLesson savedVideo = videoRepository.save(VideoLesson.builder()
+                    .title(topVideo.get("title"))
+                    .description(topVideo.get("description"))
+                    .videoUrl("https://www.youtube.com/embed/" + topVideo.get("videoId"))
+                    .sequenceNumber(sequence)
+                    .price(sequence == 1 ? 0.0 : 10.0)
+                    .category(category)
+                    .build());
+
+            // Build DTO for immediate UI response
+            roadmap.add(VideoLessonDTO.builder()
+                    .id(savedVideo.getId())
+                    .title(savedVideo.getTitle())
+                    .description(savedVideo.getDescription())
+                    .videoUrl(savedVideo.getVideoUrl())
+                    .sequenceNumber(savedVideo.getSequenceNumber())
+                    .price(savedVideo.getPrice())
+                    .build());
+
+            // Save StudentProgress to Database (LINKED TO VIDEO)
+            StudentVideoProgress progress = StudentVideoProgress.builder()
+                    .student(student)
+                    .job(job)
+                    .video(savedVideo) // CRITICAL LINK
+                    .sequenceNumber(sequence)
+                    .isUnlocked(sequence == 1)
+                    .isCompleted(false)
+                    .build();
+            progressRepository.save(progress);
+
+            sequence++;
         }
 
         ApplicationDTO appDto = ApplicationDTO.builder()
@@ -146,6 +155,7 @@ public class ApplicationService {
         return applicationRepository.findByStudent(student).stream()
                 .map(app -> ApplicationDTO.builder()
                         .id(app.getId())
+                        .jobId(app.getJob().getId()) // <--- ADD THIS
                         .jobTitle(app.getJob().getTitle())
                         .jobLocation(app.getJob().getLocation())
                         .companyName("Company")
@@ -156,7 +166,6 @@ public class ApplicationService {
                         .build())
                 .collect(Collectors.toList());
     }
-
     public List<ApplicationDTO> getApplicantsForJob(Long jobId) {
         User hrUser = getCurrentUser();
         Job job = jobRepository.findById(jobId)

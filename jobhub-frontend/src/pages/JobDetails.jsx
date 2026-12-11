@@ -12,27 +12,32 @@ export default function JobDetails() {
     const [loading, setLoading] = useState(true);
     const navigate = useNavigate();
 
-    // 1. Check if we have already applied by looking at our application history
     useEffect(() => {
         const fetchJobAndApplication = async () => {
             try {
-                // Fetch Job Details
                 const jobRes = await axiosClient.get('/jobs?size=100');
                 const foundJob = jobRes.data.content.find(j => j.id === parseInt(id));
                 setJob(foundJob);
 
-                // Fetch My Applications to check if we applied to this job
-                const appRes = await axiosClient.get('/applications/my-applications');
-                const existingApp = appRes.data.find(app => app.jobTitle === foundJob.title && app.jobLocation === foundJob.location);
+                if (!foundJob) {
+                    setLoading(false);
+                    return;
+                }
 
-                if (existingApp) {
-                    setApplied(true);
-                    // If applied, fetch the roadmap from the DB
-                    const roadmapRes = await axiosClient.get(`/learning/roadmap/${id}`);
-                    setRoadmap(roadmapRes.data || []);
+                try {
+                    const appRes = await axiosClient.get('/applications/my-applications');
+                    const existingApp = appRes.data.find(app => app.jobTitle === foundJob.title && app.jobLocation === foundJob.location);
+
+                    if (existingApp) {
+                        setApplied(true);
+                        const roadmapRes = await axiosClient.get(`/learning/roadmap/${id}`);
+                        setRoadmap(roadmapRes.data || []);
+                    }
+                } catch (appError) {
+                    console.error("Could not fetch applications", appError);
                 }
             } catch (error) {
-                console.error("Error loading data", error);
+                console.error("Error loading job", error);
             } finally {
                 setLoading(false);
             }
@@ -44,15 +49,12 @@ export default function JobDetails() {
         e.preventDefault();
         setLoading(true);
         try {
-            // Apply
             const response = await axiosClient.post(`/applications/job/${id}`, { coverLetter });
             setMessage(response.data.message);
             setApplied(true);
 
-            // Fetch the roadmap from the DB immediately
             const roadmapRes = await axiosClient.get(`/learning/roadmap/${id}`);
             setRoadmap(roadmapRes.data || []);
-
         } catch (error) {
             setMessage(error.response?.data?.message || 'Failed to apply.');
         } finally {
@@ -63,7 +65,6 @@ export default function JobDetails() {
     if (loading) return <div className="text-center mt-10">Loading...</div>;
     if (!job) return <div className="text-center mt-10">Job not found</div>;
 
-    // RENDER THE ROADMAP GRID
     if (applied) {
         return (
             <div className="max-w-5xl mx-auto bg-white p-8 rounded shadow">
@@ -74,21 +75,26 @@ export default function JobDetails() {
                 </div>
 
                 {roadmap.length === 0 ? (
-                    <p className="text-center text-gray-500">Loading roadmap data... (If this stays blank, the backend failed to generate videos).</p>
+                    <p className="text-center text-gray-500">Loading roadmap data...</p>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                         {roadmap.map((video) => {
+                            // Read the fields exactly as the backend sends them
+                            const isUnlocked = video.unlocked || video.isUnlocked || false;
+                            const isCompleted = video.completed || video.isCompleted || false;
                             const isFirst = video.sequenceNumber === 1;
-                            const previousCompleted = isFirst || roadmap.find(r => r.sequenceNumber === video.sequenceNumber - 1)?.isCompleted;
+
+                            // For Step 1, force it to be unlocked
+                            const canWatch = isFirst || isUnlocked;
 
                             return (
                                 <div key={video.id} className="border rounded-lg p-4 flex flex-col justify-between shadow-sm">
                                     <div>
                                         <div className="flex justify-between items-start mb-2">
                                             <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">Step {video.sequenceNumber}</span>
-                                            {video.isCompleted ? (
+                                            {isCompleted ? (
                                                 <span className="text-xs font-bold text-green-600">✅ Done</span>
-                                            ) : video.isUnlocked ? (
+                                            ) : canWatch ? (
                                                 <span className="text-xs font-bold text-green-600">Unlocked</span>
                                             ) : (
                                                 <span className="text-xs font-bold text-red-500">🔒 Locked</span>
@@ -99,7 +105,7 @@ export default function JobDetails() {
                                     </div>
 
                                     <div className="mt-4">
-                                        {video.isUnlocked ? (
+                                        {canWatch ? (
                                             <Link
                                                 to={`/learning/video/${video.id}`}
                                                 state={{
@@ -111,14 +117,14 @@ export default function JobDetails() {
                                                 }}
                                                 className="block text-center bg-blue-600 text-white font-bold py-2 rounded hover:bg-blue-700 w-full"
                                             >
-                                                {video.isCompleted ? "Rewatch Video" : "Watch Now"}
+                                                {isCompleted ? "Rewatch Video" : "Watch Now"}
                                             </Link>
                                         ) : (
                                             <button
-                                                disabled={!previousCompleted}
-                                                className={`block text-center w-full font-bold py-2 rounded ${!previousCompleted ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-orange-500 text-white hover:bg-orange-600'}`}
+                                                disabled
+                                                className="block text-center w-full font-bold py-2 rounded bg-gray-200 text-gray-400 cursor-not-allowed"
                                             >
-                                                {!previousCompleted ? "Finish Previous Step" : "Unlock & Watch"}
+                                                Finish Previous Step
                                             </button>
                                         )}
                                     </div>
@@ -135,7 +141,6 @@ export default function JobDetails() {
         );
     }
 
-    // RENDER THE APPLY FORM
     return (
         <div className="max-w-3xl mx-auto bg-white p-8 rounded shadow">
             <h1 className="text-3xl font-bold text-blue-700 mb-2">{job.title}</h1>
